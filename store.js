@@ -6,13 +6,15 @@
         const local = ['localhost', '127.0.0.1'].includes(location.hostname);
         if (config.emulator && !local) throw new Error('Emulator 只允許本機來源。');
         if (!config.emulator && !config.appCheckSiteKey) throw new Error('管理網站尚未設定 App Check 公開網站金鑰；目前不開放資料存取。');
+        if (!config.emulator && config.appCheckProvider && !['recaptcha-v3','recaptcha-enterprise'].includes(config.appCheckProvider)) throw new Error('管理網站 App Check provider 設定不正確。');
         firebase.initializeApp(config.firebase);
         auth = firebase.auth(); db = firebase.firestore();
         if (config.emulator) {
             auth.useEmulator('http://127.0.0.1:9098', { disableWarnings: true });
             db.useEmulator('127.0.0.1', 8085);
         } else {
-            firebase.appCheck().activate(config.appCheckSiteKey, true);
+            const provider = config.appCheckProvider === 'recaptcha-enterprise' ? new firebase.appCheck.ReCaptchaEnterpriseProvider(config.appCheckSiteKey) : config.appCheckSiteKey;
+            firebase.appCheck().activate(provider, true);
         }
     }
     function query(filters = {}) {

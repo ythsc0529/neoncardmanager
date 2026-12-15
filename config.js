@@ -1,11 +1,15 @@
-// Public Firebase web configuration, same project as the game. No admin UIDs or secrets.
+// Public Firebase Web App and App Check configuration; no secrets or admin UIDs.
 window.NEONCARD_ADMIN_CONFIG = {
-    firebase: {
-        apiKey: 'AIzaSyDK0A7oPyVIGSLXShqdOsqaDnkyW-dpN6U',
-        authDomain: 'neoncard-c4e2c.firebaseapp.com', projectId: 'neoncard-c4e2c',
-        appId: '1:757364529881:web:b2327c4575fb8ae89e3cc8'
+    "firebase": {
+        "apiKey": "AIzaSyDK0A7oPyVIGSLXShqdOsqaDnkyW-dpN6U",
+        "authDomain": "neoncard-c4e2c.firebaseapp.com",
+        "projectId": "neoncard-c4e2c",
+        "storageBucket": "neoncard-c4e2c.firebasestorage.app",
+        "messagingSenderId": "757364529881",
+        "appId": "1:757364529881:web:76ec952be256616c9e3cc8",
+        "measurementId": "G-E20GSH5NLZ"
     },
-    // Register the admin web origin in App Check and enter its PUBLIC reCAPTCHA v3 site key.
-    appCheckSiteKey: '',
-    emulator: false
+    "appCheckProvider": "recaptcha-enterprise",
+    "appCheckSiteKey": "6LfRckguAAAAADNsl0uA6OzOLYjJecGMYiwGGGU6",
+    "emulator": false
 };
