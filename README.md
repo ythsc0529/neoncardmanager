@@ -10,6 +10,10 @@
 - 名稱開頭／完整UID查詢位於收件匣；NPC使用完整識別碼查詢。改名後仍以UID追溯案件快照。檢舉統計每次四個count，全部玩家總數使用一次count聚合，不下載全部文件。
 - 停權需開啟案件、輸入玩家可見原因，再選暫時停權／永久停權／確認無違規，二次確認。暫時可選預設時長或自訂1分鐘至365天。玩家下次登入看原因與期限。內部備註不給玩家。
 
+## 正式網站目前狀態
+
+Firebase登入、三組指定員工帳號、UID名單、網域、管理Web App、App Check、規則與NPC名單已設定，正式玩家清單可讀。員工只需在網站輸入指定帳號及原本密碼，不需要真實信箱。使用紀錄與全站App Check實際狀態見 [2026-12-16啟用紀錄](docs/activation-2026-12-16.md)。遊戲端新入口／通知仍待遊戲更新。
+
 ## 本機
 
 ```powershell
@@ -30,12 +34,12 @@ npm run build
 git diff --check
 ```
 
-測試使用獨立demo規則／收件匣專案，帳密與目錄測試只清理自己的文件。涵蓋17組規則、收件匣、真實SDK帳密與改密碼、全玩家分頁、缺名稱／欄位、UID、資源及檢舉歷史。不得對正式玩家做寫入測試。
+測試使用獨立demo規則／收件匣專案，帳密與目錄測試只清理自己的文件。涵蓋20組規則、收件匣、真實SDK帳密與改密碼、全玩家分頁、缺名稱／欄位、UID、資源及檢舉歷史。不得對正式玩家做寫入測試。
 
 ## 正式設定與發布
 
 1. 同一Firebase專案 `neoncard-c4e2c` 啟用Email/Password。依指定帳號建立 `帳號@admin.neoncard.invalid`（僅內部識別，不收信），透過安全介面設定初始密碼。取得各自UID，以Console/IAM建立 `reportAdmins/{UID}`，enabled=true、username、displayName。普通使用者及Google登入的舊管理者無案件權限。忘記密碼由具IAM權限者重設；網站只提供本人改密碼。
-2. 註冊此管理網站的Firebase Web App／App Check及正式網域；在config.js填公開Web設定與公開reCAPTCHA v3 site key。空白key時網站拒絕初始化，不暫時開放權限。保留遊戲原Google登入與App Check enforcement。
+2. 註冊此管理網站的Firebase Web App／App Check及正式網域；在config.js填公開Web設定與公開App Check site key（現為reCAPTCHA Enterprise免費無付款模式）。空白key時網站拒絕初始化，不暫時開放權限。保留遊戲原Google登入與既有App Check全站設定；實查Firestore目前UNENFORCED，未經原遊戲雙端驗證不要直接切成全站強制。
 3. 取得最新正式Firestore規則，與firebase/reporting.rules逐項合併，檢查全域或重疊allow；測試後才依另行授權部署。此快照不能直接覆蓋未知正式規則。索引9個，依firebase/reporting.indexes.json合併並等待Ready；NPC名單由可信IAM工具匯入，正常網站不能寫。
 4. `npm run build` 後僅部署dist。Netlify設定在netlify.toml，可使用獨立免費靜態站；也可透過Firebase Hosting Spark。推GitHub不代表已部署網站或設定Firebase權限。遊戲新增檢舉與停權入口仍須按遊戲自己的發布流程處理。
 

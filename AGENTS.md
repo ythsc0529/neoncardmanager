@@ -8,4 +8,5 @@
 - npm test 使用 localhost Auth9098／Firestore8085 Emulator；不以正式玩家做寫入測試。
 - npm run build 僅複製5份 runtime 至 dist。只部署 dist，不公開測試、工具、規則、指南、node_modules 或 artifacts。
 - Firebase 規則／索引須先與最新正式規則合併；本倉庫 firebase 是測試與部署準備用快照，不因網站發布而自動覆蓋遊戲規則。
-- 發布需使用者明確授權；本次授權後台 GitHub 與獨立網站，不包含遊戲、www、Android 或遊戲 Firebase 規則的直接覆蓋。
+- 發布及雲端設定需使用者明確授權。2026-12-16已依要求完成Firebase與後台設定；不得因此順便發布遊戲、www、Android，或在未讀最新雲端規則時直接覆蓋。
+- 正式Firestore App Check實查UNENFORCED，後台使用Enterprise token，UID規則強制授權；不要依舊指南假定全站已強制，也不要未驗證原遊戲就擅自切換。詳見docs/activation-2026-12-16.md。
