@@ -1,0 +1,11 @@
+node_modules/
+dist/
+artifacts/
+.netlify/
+*-debug.log
+*.log
+AI_GUIDE.md
+.env*
+*.jks
+*.keystore
+*service-account*.json

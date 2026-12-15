@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function playable() {
+      let p = /databases/$(database)/documents/accountRestrictions/$(request.auth.uid);
+      return signed() && (!exists(p) || get(p).data.kind == 'cleared'
+        || (get(p).data.kind == 'temporary' && request.time >= get(p).data.issuedAt + duration.value(get(p).data.durationSeconds,'s')));
+    }
+    function admin() {
+      return signed() && request.auth.token.firebase.sign_in_provider == 'password' && exists(/databases/$(database)/documents/reportAdmins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/reportAdmins/$(request.auth.uid)).data.enabled == true;
+    }
+    function text(v, max) { return v is string && v.size() <= max; }
+    function knownNpc(id) { return exists(/databases/$(database)/documents/reportNpcRegistry/$(id)); }
+    function account(id) { return exists(/databases/$(database)/documents/users/$(id)); }
+    function classification(d) {
+      return (knownNpc(d.opponentId) && d.opponentType == 'npc' && d.classificationBasis == 'protected_npc_registry_v1')
+        || (!knownNpc(d.opponentId) && account(d.opponentId) && d.opponentType == 'human' && d.classificationBasis == 'existing_account')
+        || (!knownNpc(d.opponentId) && !account(d.opponentId) && d.opponentType == 'unknown' && d.classificationBasis == 'no_registry_or_account');
+    }
+    function freshReport(d, id) {
+      return signed() && d.keys().hasAll(['caseId','matchId','reporterUid','reporterName','opponentId','opponentName','mode','reason','description','startedAtMs','endedAtMs','receivedAt','gameVersion','platform','opponentType','classificationBasis','participation','source','status','revision'])
+        && d.keys().hasOnly(['caseId','matchId','reporterUid','reporterName','opponentId','opponentName','mode','reason','description','startedAtMs','endedAtMs','receivedAt','gameVersion','platform','opponentType','classificationBasis','participation','source','status','revision'])
+        && d.reporterUid == request.auth.uid && d.matchId is string && d.matchId.matches('m_[a-f0-9]{32}')
+        && id == request.auth.uid + '_' + d.matchId && d.caseId == id
+        && text(d.reporterName,80) && d.reporterName.size() > 0 && text(d.opponentName,80) && d.opponentName.size() > 0
+        && text(d.opponentId,160) && d.opponentId.size() > 0 && !d.opponentId.matches('.*[/].*') && d.opponentId != request.auth.uid
+        && d.mode in ['ranked','casual','friend'] && d.reason in ['cheating','afk','name','other'] && text(d.description,500)
+        && d.startedAtMs is int && d.endedAtMs is int && d.startedAtMs > 0 && d.endedAtMs >= d.startedAtMs
+        && d.endedAtMs <= request.time.toMillis() + 300000 && d.startedAtMs >= request.time.toMillis() - 604800000
+        && d.receivedAt == request.time && text(d.gameVersion,40) && text(d.platform,40)
+        && d.participation == 'client_claim_only' && d.source == 'client_snapshot'
+        && d.status == 'pending' && d.revision is int && d.revision == 0 && classification(d);
+    }
+    function newLimit(d, uid) {
+      let p = /databases/$(database)/documents/reportLimits/$(uid);
+      return d.keys().hasAll(['lastAt','lastCaseId','windowStart','count']) && d.keys().hasOnly(['lastAt','lastCaseId','windowStart','count'])
+        && d.lastAt == request.time && d.lastCaseId is string && d.count is int
+        && ((!exists(p) && d.count == 1 && d.windowStart == request.time)
+          || (exists(p) && request.time >= get(p).data.lastAt + duration.value(60,'s')
+            && ((request.time >= get(p).data.windowStart + duration.value(24,'h') && d.windowStart == request.time && d.count == 1)
+              || (request.time < get(p).data.windowStart + duration.value(24,'h') && d.windowStart == get(p).data.windowStart && d.count == get(p).data.count + 1 && d.count <= 10))));
+    }
+    function receiptTogether(d, id) {
+      let receipt = getAfter(/databases/$(database)/documents/reportReceipts/$(id)).data;
+      return receipt.caseId == id && receipt.reporterUid == d.reporterUid && receipt.receivedAt == request.time;
+    }
+    function limitedTogether(id) {
+      let limit = getAfter(/databases/$(database)/documents/reportLimits/$(request.auth.uid)).data;
+      return limit.lastCaseId == id && newLimit(limit,request.auth.uid);
+    }
+    function processCase(before, after, id) {
+      let event = getAfter(/databases/$(database)/documents/reports/$(id)/events/$(after.revision)).data;
+      return admin() && after.diff(before).affectedKeys().hasOnly(['status','internalNote','resolution','closeReason','handledBy','handledByName','handledAt','revision'])
+        && after.status in ['pending','investigating','upheld','dismissed']
+        && text(after.internalNote,2000) && text(after.resolution,500) && text(after.closeReason,500)
+        && (!(after.status in ['upheld','dismissed']) || (after.resolution.size() > 0 && after.closeReason.size() > 0))
+        && after.revision is int && after.revision == before.revision + 1 && after.handledBy == request.auth.uid && after.handledAt == request.time
+        && event.caseId == id && event.revision == after.revision && event.actorUid == request.auth.uid && event.at == request.time
+        && event.beforeStatus == before.status && event.afterStatus == after.status && event.note == after.internalNote
+        && event.resolution == after.resolution && event.closeReason == after.closeReason
+        && after.get('handledByName','') == event.get('actorName','')
+        && (after.get('handledByName','') == '' || after.handledByName == get(/databases/$(database)/documents/reportAdmins/$(request.auth.uid)).data.get('displayName',''))
+        && !exists(/databases/$(database)/documents/reports/$(id)/events/$(after.revision))
+        && validModeration(after,id,event);
+    }
+    function restrictionTogether(m, after, id) {
+      let p = /databases/$(database)/documents/accountRestrictions/$(after.opponentId);
+      let r = getAfter(p).data;
+      let n = getAfter(/databases/$(database)/documents/accountNotices/$(after.opponentId)).data;
+      return r.keys().hasOnly(['uid','kind','reason','durationSeconds','issuedAt','version','caseId','caseRevision','handledBy'])
+        && r.uid == after.opponentId && r.kind == (m.kind == 'clear' ? 'cleared' : m.kind)
+        && r.reason == m.reason && r.durationSeconds == m.durationSeconds && r.issuedAt == request.time
+        && r.caseId == id && r.caseRevision == after.revision && r.handledBy == request.auth.uid
+        && r.version is int && r.version == (exists(p) ? get(p).data.version + 1 : 1)
+        && n.keys().hasOnly(['kind','reason','durationSeconds','issuedAt','version'])
+        && n.kind == r.kind && n.reason == r.reason && n.durationSeconds == r.durationSeconds && n.issuedAt == r.issuedAt && n.version == r.version;
+    }
+    function validModeration(after,id,event) {
+      let m = event.get('moderation',null);
+      let p = /databases/$(database)/documents/accountRestrictions/$(after.opponentId);
+      return m == null || (m.keys().hasOnly(['kind','reason','durationSeconds','changesRestriction'])
+        && m.kind in ['temporary','permanent','clear'] && text(m.reason,500) && m.reason.size() > 0
+        && m.durationSeconds is int && m.changesRestriction is bool
+        && (m.kind == 'temporary' ? m.durationSeconds >= 60 && m.durationSeconds <= 31536000 : m.durationSeconds == 0)
+        && after.resolution == m.reason && after.closeReason == m.reason
+        && after.status == (m.kind == 'clear' ? 'dismissed' : 'upheld')
+        && (m.kind == 'clear' || (after.opponentType == 'human' && !knownNpc(after.opponentId) && account(after.opponentId)))
+        && (m.changesRestriction
+          ? ((m.kind != 'clear' || (exists(p) && get(p).data.caseId == id && get(p).data.kind != 'cleared')) && restrictionTogether(m,after,id))
+          : (m.kind == 'clear' && (!exists(p) || get(p).data.caseId != id || get(p).data.kind == 'cleared'))));
+    }
+    function validRestrictionWrite(uid,r) {
+      let oldCase = get(/databases/$(database)/documents/reports/$(r.caseId)).data;
+      let newCase = getAfter(/databases/$(database)/documents/reports/$(r.caseId)).data;
+      let event = getAfter(/databases/$(database)/documents/reports/$(r.caseId)/events/$(r.caseRevision)).data;
+      return admin() && r.uid == uid && newCase.opponentId == uid && event.moderation.changesRestriction == true
+        && processCase(oldCase,newCase,r.caseId);
+    }
+    // Existing game permissions preserved from the local export. No global permissive allow.
+    match /users/{uid} {
+      allow read: if playable();
+      allow create, update: if playable() && request.auth.uid == uid && (!('uid' in request.resource.data) || request.resource.data.uid == uid);
+      allow delete: if false;
+    }
+    match /reports/{id} {
+      allow read: if admin();
+      allow create: if playable() && freshReport(request.resource.data,id) && limitedTogether(id) && receiptTogether(request.resource.data,id);
+      allow update: if processCase(resource.data,request.resource.data,id);
+      allow delete: if false;
+      match /events/{revision} {
+        allow read: if admin();
+        allow create: if admin()
+          && request.resource.data.keys().hasOnly(['caseId','revision','actorUid','actorName','at','beforeStatus','afterStatus','note','resolution','closeReason','moderation'])
+          && revision == string(request.resource.data.revision)
+          && processCase(get(/databases/$(database)/documents/reports/$(id)).data,getAfter(/databases/$(database)/documents/reports/$(id)).data,id);
+        allow update, delete: if false;
+      }
+    }
+    match /reportReceipts/{id} {
+      // Permit a missing deterministic receipt read without exposing any other document.
+      allow get: if signed() && (resource == null || resource.data.reporterUid == request.auth.uid);
+      allow list, update, delete: if false;
+      allow create: if signed() && request.resource.data.keys().hasAll(['caseId','reporterUid','receivedAt'])
+        && request.resource.data.keys().hasOnly(['caseId','reporterUid','receivedAt'])
+        && request.resource.data.caseId == id && request.resource.data.reporterUid == request.auth.uid && request.resource.data.receivedAt == request.time
+        && !exists(/databases/$(database)/documents/reports/$(id))
+        && getAfter(/databases/$(database)/documents/reports/$(id)).data.reporterUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/reports/$(id)).data.receivedAt == request.time;
+    }
+    match /reportLimits/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, delete: if false;
+      allow create, update: if signed() && request.auth.uid == uid && newLimit(request.resource.data,uid)
+        && !exists(/databases/$(database)/documents/reports/$(request.resource.data.lastCaseId))
+        && getAfter(/databases/$(database)/documents/reports/$(request.resource.data.lastCaseId)).data.reporterUid == uid
+        && getAfter(/databases/$(database)/documents/reports/$(request.resource.data.lastCaseId)).data.receivedAt == request.time;
+    }
+    match /reportAdmins/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /reportNpcRegistry/{id} { allow read: if admin(); allow write: if false; }
+    match /accountRestrictions/{uid} {
+      allow read: if admin();
+      allow create, update: if validRestrictionWrite(uid,request.resource.data);
+      allow delete: if false;
+    }
+    match /accountNotices/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, delete: if false;
+      allow create, update: if validRestrictionWrite(uid,getAfter(/databases/$(database)/documents/accountRestrictions/$(uid)).data);
+    }
+    match /accountAccess/{uid} { allow get: if signed() && request.auth.uid == uid && playable(); allow list, write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

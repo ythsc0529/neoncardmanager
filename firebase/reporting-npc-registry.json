@@ -1,0 +1,252 @@
+[
+  {
+    "id": "NPC_阿哲",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小宇",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿凱",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿豪",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿翰",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿倫",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿傑",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿翔",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿廷",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿勳",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小晴",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小涵",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小琳",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小雨",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小雯",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小雅",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小萱",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小潔",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小瑄",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_小彤",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_建宏",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_家豪",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_冠廷",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_柏翰",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_俊傑",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_宇軒",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_志明",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_佳穎",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_怡君",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_佩珊",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_ray_chen",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_kevinlin",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_mia_0912",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_jackwu_88",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_yuki_lin",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_annie_03",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_leo_chen",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_amyhsu_12",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_brianliu",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_may_chen",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_鹹酥雞加蒜",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_今天想睡覺",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_阿嬤叫我打牌",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_不想上班的貓",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_台北小陳",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_台中阿明",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_高雄小林",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_奶茶半糖去冰",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_晚點再睡",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  },
+  {
+    "id": "NPC_一隻橘貓",
+    "registryVersion": 1,
+    "source": "js/data/botProfiles.js"
+  }
+]
