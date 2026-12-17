@@ -98,6 +98,58 @@ service cloud.firestore {
       return admin() && r.uid == uid && newCase.opponentId == uid && event.moderation.changesRestriction == true
         && processCase(oldCase,newCase,r.caseId);
     }
+    function freshAppeal(d,id) {
+      let n = get(/databases/$(database)/documents/accountNotices/$(request.auth.uid)).data;
+      let r = get(/databases/$(database)/documents/accountRestrictions/$(request.auth.uid)).data;
+      return signed() && d.keys().hasAll(['appealId','uid','restrictionVersion','restriction','reason','submittedAt','status','revision'])
+        && d.keys().hasOnly(['appealId','uid','restrictionVersion','restriction','reason','submittedAt','status','revision'])
+        && d.uid == request.auth.uid && d.restrictionVersion is int && d.restrictionVersion > 0
+        && id == request.auth.uid + '_' + string(d.restrictionVersion) && d.appealId == id
+        && d.restriction == n && d.restrictionVersion == n.version && n.version == r.version && n.kind == r.kind
+        && (r.kind == 'permanent' || (r.kind == 'temporary' && request.time < r.issuedAt + duration.value(r.durationSeconds,'s')))
+        && text(d.reason,1000) && d.reason.matches('[\\s\\S]*[^\\s][\\s\\S]*')
+        && d.submittedAt == request.time && d.status == 'pending' && d.revision is int && d.revision == 0;
+    }
+    function appealReceiptTogether(d,id) {
+      let receipt = getAfter(/databases/$(database)/documents/appealReceipts/$(id)).data;
+      return receipt.appealId == id && receipt.uid == d.uid && receipt.restrictionVersion == d.restrictionVersion && receipt.submittedAt == request.time;
+    }
+    function processAppeal(before,after,id) {
+      let event = getAfter(/databases/$(database)/documents/appeals/$(id)/events/$(after.revision)).data;
+      return admin() && after.diff(before).affectedKeys().hasOnly(['status','response','internalNote','revision','handledBy','handledByName','handledAt'])
+        && after.status in ['pending','investigating','closed'] && text(after.response,1000) && text(after.internalNote,2000)
+        && (after.status != 'closed' || after.response.matches('[\\s\\S]*[^\\s][\\s\\S]*'))
+        && after.revision is int && after.revision == before.revision + 1 && after.handledBy == request.auth.uid && after.handledAt == request.time
+        && after.handledByName == get(/databases/$(database)/documents/reportAdmins/$(request.auth.uid)).data.get('displayName','')
+        && event.appealId == id && event.revision == after.revision && event.actorUid == request.auth.uid && event.actorName == after.handledByName
+        && event.at == request.time && event.beforeStatus == before.status && event.afterStatus == after.status
+        && event.response == after.response && event.internalNote == after.internalNote
+        && !exists(/databases/$(database)/documents/appeals/$(id)/events/$(after.revision));
+    }
+    match /appeals/{id} {
+      allow read: if admin();
+      allow create: if signed() && freshAppeal(request.resource.data,id) && appealReceiptTogether(request.resource.data,id);
+      allow update: if processAppeal(resource.data,request.resource.data,id);
+      allow delete: if false;
+      match /events/{revision} {
+        allow read: if admin();
+        allow create: if admin() && revision == string(request.resource.data.revision)
+          && request.resource.data.keys().hasOnly(['appealId','revision','actorUid','actorName','at','beforeStatus','afterStatus','response','internalNote'])
+          && processAppeal(get(/databases/$(database)/documents/appeals/$(id)).data,getAfter(/databases/$(database)/documents/appeals/$(id)).data,id);
+        allow update, delete: if false;
+      }
+    }
+    match /appealReceipts/{id} {
+      allow get: if signed() && (resource == null || resource.data.uid == request.auth.uid);
+      allow list, update, delete: if false;
+      allow create: if signed() && request.resource.data.keys().hasAll(['appealId','uid','restrictionVersion','submittedAt'])
+        && request.resource.data.keys().hasOnly(['appealId','uid','restrictionVersion','submittedAt'])
+        && request.resource.data.appealId == id && request.resource.data.uid == request.auth.uid && request.resource.data.restrictionVersion is int && request.resource.data.submittedAt == request.time
+        && !exists(/databases/$(database)/documents/appeals/$(id))
+        && getAfter(/databases/$(database)/documents/appeals/$(id)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/appeals/$(id)).data.restrictionVersion == request.resource.data.restrictionVersion
+        && getAfter(/databases/$(database)/documents/appeals/$(id)).data.submittedAt == request.time;
+    }
     // Existing game permissions preserved from the local export. No global permissive allow.
     match /users/{uid} {
       allow read: if playable();

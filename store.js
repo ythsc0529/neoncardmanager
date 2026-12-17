@@ -162,7 +162,33 @@
             return { notified: Boolean(moderation?.changesRestriction) };
         });
     }
+    async function appealPage(status='pending',cursor=null) {
+        let q=db.collection('appeals').where('status','==',status).orderBy('submittedAt','desc');if(cursor)q=q.startAfter(cursor);
+        const result=await q.limit(20).get({source:'server'});
+        return {rows:result.docs.map(doc=>({id:doc.id,...doc.data()})),cursor:result.docs.at(-1),full:result.size===20};
+    }
+    async function appealCounts() {
+        const result=await Promise.all(['pending','investigating','closed'].map(status=>aggregate('appeals',{fieldFilter:{field:{fieldPath:'status'},op:'EQUAL',value:{stringValue:status}}})));
+        return {pending:result[0],investigating:result[1],closed:result[2]};
+    }
+    async function getAppeal(id) {const doc=await db.collection('appeals').doc(id).get({source:'server'});if(!doc.exists)throw new Error('申訴不存在。');return {id,...doc.data()};}
+    async function appealEvents(id,cursor=null) {
+        let q=db.collection('appeals').doc(id).collection('events').orderBy('revision','desc');if(cursor)q=q.startAfter(cursor);
+        const result=await q.limit(20).get({source:'server'});return {rows:result.docs.map(doc=>doc.data()),cursor:result.docs.at(-1),full:result.size===20};
+    }
+    async function saveAppeal(id,expectedRevision,changes) {
+        const operator=await adminProfile(auth.currentUser.uid);if(!operator)throw new Error('管理權限不足。');
+        const ref=db.collection('appeals').doc(id),actorUid=auth.currentUser.uid,actorName=operator.displayName||'';
+        return db.runTransaction(async tx=>{
+            const before=(await tx.get(ref)).data();if(!before||before.revision!==expectedRevision)throw new Error('申訴已被更新，請重新開啟後再保存。');
+            const revision=before.revision+1,at=firebase.firestore.FieldValue.serverTimestamp();
+            const update={status:changes.status,response:changes.response.trim(),internalNote:changes.internalNote.trim()};
+            tx.update(ref,{...update,revision,handledBy:actorUid,handledByName:actorName,handledAt:at});
+            tx.set(ref.collection('events').doc(String(revision)),{appealId:id,revision,actorUid,actorName,at,beforeStatus:before.status,afterStatus:update.status,response:update.response,internalNote:update.internalNote});
+        });
+    }
     root.AdminStore = { init, watch: callback => auth.onAuthStateChanged(callback), login, logout: () => auth.signOut(),
         isAdmin: async uid => Boolean(await adminProfile(uid)), adminProfile, changePassword, loginEmail,
-        page, counts, get, events, save, restriction, searchPlayers, players, profile, playerCount:()=>aggregate('users') };
+        page, counts, get, events, save, restriction, searchPlayers, players, profile, playerCount:()=>aggregate('users'),
+        appealPage,appealCounts,getAppeal,appealEvents,saveAppeal };
 })(window);

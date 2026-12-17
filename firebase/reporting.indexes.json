@@ -145,6 +145,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "appeals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "submittedAt",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -161,6 +175,36 @@
     {
       "collectionGroup": "events",
       "fieldPath": "note",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appeals",
+      "fieldPath": "reason",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appeals",
+      "fieldPath": "response",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appeals",
+      "fieldPath": "internalNote",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appeals",
+      "fieldPath": "restriction.reason",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "events",
+      "fieldPath": "response",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "events",
+      "fieldPath": "internalNote",
       "indexes": []
     }
   ]

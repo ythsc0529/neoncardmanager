@@ -7,6 +7,7 @@
     let signedOutMessage = '', searchSequence = 0, playerSequence = 0, searchCursor = null, playerCaseCursor = null, searchTerm = '', searchType = '', currentPlayer = null;
     let authorized = false, generation = 0, detailGeneration = 0, pageIndex = 0, cursors = [null], filters = { queue: 'pending' }, selected, historyCursor, eventCursor;
     let directorySequence=0,directoryIndex=0,directoryCursors=[null],directoryLoaded=false;
+    let appealSequence=0,appealDetailSequence=0,appealIndex=0,appealCursors=[null],appealQueue='pending',appealLoaded=false,selectedAppeal=null,appealEventCursor=null;
     const date = value => value?.toDate ? value.toDate().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }) : typeof value === 'number' ? new Date(value).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }) : '—';
     function errorText(error) { return error.code === 'permission-denied' ? '權限不足，請確認管理員資格。' : error.code === 'failed-precondition' ? '查詢索引尚未建立，請依部署文件完成索引。' : ['unavailable','deadline-exceeded'].includes(error.code) ? '連線失敗，請檢查網路後重試。' : error.message || '查詢失敗，請重試。'; }
     function safeNode(tag, text) { const node = document.createElement(tag); node.textContent = text; return node; }
@@ -34,8 +35,62 @@
         }catch(error){if(ticket===directorySequence){$('directoryStatus').textContent=errorText(error);$('previousPlayers').disabled=directoryIndex===0;}}
         finally{if(ticket===directorySequence)$('refreshDirectory').disabled=false;}
     }
-    $('showInbox').onclick=()=>{$('inboxPanel').hidden=false;$('directoryPanel').hidden=true;$('showInbox').setAttribute('aria-pressed','true');$('showDirectory').setAttribute('aria-pressed','false');};
-    $('showDirectory').onclick=()=>{if(!authorized)return;$('inboxPanel').hidden=true;$('directoryPanel').hidden=false;$('showInbox').setAttribute('aria-pressed','false');$('showDirectory').setAttribute('aria-pressed','true');if(!directoryLoaded)loadDirectory(true);};
+    function showPane(pane){for(const [button,panel]of [['showInbox','inboxPanel'],['showDirectory','directoryPanel'],['showAppeals','appealsPanel']]){$(panel).hidden=panel!==pane;$(button).setAttribute('aria-pressed',String(panel===pane));}}
+    $('showInbox').onclick=()=>showPane('inboxPanel');
+    $('showDirectory').onclick=()=>{if(!authorized)return;showPane('directoryPanel');if(!directoryLoaded)loadDirectory(true);};
+    $('showAppeals').onclick=()=>{if(!authorized)return;showPane('appealsPanel');if(!appealLoaded)loadAppeals(true);};
+    const appealLabels={pending:'待處理',investigating:'調查中',closed:'已結案'};
+    async function loadAppeals(reset=false){
+        if(!authorized)return;if(reset){appealIndex=0;appealCursors=[null];}
+        const ticket=++appealSequence;
+        for(const id of ['refreshAppeals','previousAppeals','nextAppeals'])$(id).disabled=true;
+        $('appealRows').replaceChildren();$('appealListStatus').textContent='正在載入申訴…';
+        try{
+            const [page,counts]=await Promise.all([AdminStore.appealPage(appealQueue,appealCursors[appealIndex]),reset?AdminStore.appealCounts():null]);
+            if(ticket!==appealSequence||!authorized)return;
+            for(const row of page.rows){const button=safeNode('button','');button.className='case-row';button.append(safeNode('strong',row.uid),safeNode('span',(decisionLabels[row.restriction.kind]||'停權')+' · '+appealLabels[row.status]),safeNode('span',date(row.submittedAt)));button.onclick=()=>openAppeal(row.id);$('appealRows').append(button);}
+            if(counts)for(const [key,label]of [['pending','Pending'],['investigating','Investigating'],['closed','Closed']])$('appeal'+label+'Count').textContent=counts[key];
+            appealCursors[appealIndex+1]=page.cursor;appealLoaded=true;
+            $('appealPageLabel').textContent='第 '+(appealIndex+1)+' 頁';$('appealListStatus').textContent=page.rows.length?'':'目前沒有此分類的申訴。';
+            $('previousAppeals').disabled=appealIndex===0;$('nextAppeals').disabled=!page.full;
+        }catch(error){if(ticket===appealSequence){$('appealListStatus').textContent=errorText(error);$('previousAppeals').disabled=appealIndex===0;}}
+        finally{if(ticket===appealSequence)$('refreshAppeals').disabled=false;}
+    }
+    async function loadAppealEvents(ticket=appealDetailSequence){
+        if(!selectedAppeal)return;$('moreAppealEvents').disabled=true;
+        try{const page=await AdminStore.appealEvents(selectedAppeal.id,appealEventCursor);if(ticket!==appealDetailSequence||!authorized)return;
+            for(const row of page.rows)$('appealEvents').append(safeNode('p',date(row.at)+' · '+row.actorName+' / '+row.actorUid+'\n'+appealLabels[row.beforeStatus]+' → '+appealLabels[row.afterStatus]+'\n審查結果：'+(row.response||'—')+'\n內部備註：'+(row.internalNote||'—')));
+            appealEventCursor=page.cursor;$('moreAppealEvents').hidden=!page.full;
+            if(!$('appealEvents').children.length)$('appealEvents').textContent='尚無處理紀錄。';
+        }catch(error){if(ticket===appealDetailSequence)$('appealEvents').append(safeNode('p',errorText(error)));}
+        finally{if(ticket===appealDetailSequence)$('moreAppealEvents').disabled=false;}
+    }
+    async function openAppeal(id){
+        if(!authorized)return;const ticket=++appealDetailSequence;selectedAppeal=null;appealEventCursor=null;
+        $('appealFacts').replaceChildren();$('appealEvents').replaceChildren();$('appealProcess').hidden=true;$('appealOriginalCase').hidden=true;$('moreAppealEvents').hidden=true;$('appealDetailStatus').textContent='正在讀取申訴…';
+        if(!$('appealDetail').open)$('appealDetail').showModal();
+        try{
+            const row=await AdminStore.getAppeal(id);const [profile,restriction]=await Promise.all([AdminStore.profile(row.uid),AdminStore.restriction(row.uid)]);
+            if(ticket!==appealDetailSequence||!authorized)return;selectedAppeal=row;
+            const n=row.restriction,expiry=n.kind==='temporary'?n.issuedAt.toMillis()+n.durationSeconds*1000:null;
+            factsInto('appealFacts',{'申訴編號':row.appealId,'玩家':(profile?.displayName||'未命名玩家')+' / '+row.uid,'申訴原因':row.reason,'伺服器收件':date(row.submittedAt),'停權類型':decisionLabels[n.kind],'停權原因':n.reason,'停權版本':row.restrictionVersion,'停權開始':date(n.issuedAt),'停權期限':expiry?date(expiry):'永久','最後處理人':row.handledByName||'—','最後處理時間':date(row.handledAt)});
+            if(restriction?.version===row.restrictionVersion){$('appealOriginalCase').hidden=false;$('appealOriginalCase').onclick=()=>{$('appealDetail').close();openCase(restriction.caseId);};}
+            for(const key of ['status','response','internalNote'])$('appealProcess').elements[key].value=row[key]||'';
+            $('appealProcess').hidden=false;$('appealDetailStatus').textContent='';await loadAppealEvents(ticket);
+        }catch(error){if(ticket===appealDetailSequence)$('appealDetailStatus').textContent=errorText(error);}
+    }
+    $('refreshAppeals').onclick=()=>loadAppeals(true);$('previousAppeals').onclick=()=>{appealIndex--;loadAppeals();};$('nextAppeals').onclick=()=>{appealIndex++;loadAppeals();};
+    for(const button of document.querySelectorAll('[data-appeal-queue]'))button.onclick=()=>{appealQueue=button.dataset.appealQueue;for(const b of document.querySelectorAll('[data-appeal-queue]'))b.setAttribute('aria-pressed',String(b===button));loadAppeals(true);};
+    $('closeAppeal').onclick=()=>{$('appealDetail').close();};$('appealDetail').addEventListener('close',()=>{appealDetailSequence++;selectedAppeal=null;});
+    $('moreAppealEvents').onclick=()=>loadAppealEvents();
+    $('appealProcess').onsubmit=async event=>{
+        event.preventDefault();if(!authorized||!selectedAppeal||$('saveAppeal').disabled)return;
+        const changes=Object.fromEntries(new FormData($('appealProcess')));if(changes.status==='closed'&&!changes.response.trim()){$('appealDetailStatus').textContent='結案時請填寫審查結果。';return;}
+        const id=selectedAppeal.id,ticket=appealDetailSequence;$('saveAppeal').disabled=true;$('appealDetailStatus').textContent='正在保存申訴處理…';
+        try{await AdminStore.saveAppeal(id,selectedAppeal.revision,changes);if(ticket!==appealDetailSequence||!authorized)return;await openAppeal(id);$('appealDetailStatus').textContent='已保存申訴處理與操作紀錄。';await loadAppeals(true);}
+        catch(error){if(ticket===appealDetailSequence)$('appealDetailStatus').textContent='保存失敗：'+errorText(error);}
+        finally{$('saveAppeal').disabled=false;}
+    };
     $('refreshDirectory').onclick=()=>loadDirectory(true);$('nextPlayers').onclick=()=>{directoryIndex++;loadDirectory();};$('previousPlayers').onclick=()=>{directoryIndex--;loadDirectory();};
     function renderGameData(profile){
         if(!profile)return;$('playerGameData').hidden=false;
@@ -260,6 +315,7 @@
         AdminStore.init();
         AdminStore.watch(async user => {
             authorized = false; generation++; detailGeneration++; $('workspace').hidden = true;
+            appealSequence++;appealDetailSequence++;appealLoaded=false;appealIndex=0;appealCursors=[null];selectedAppeal=null;$('appealDetail').close();$('appealRows').replaceChildren();$('appealFacts').replaceChildren();$('appealEvents').replaceChildren();$('appealProcess').reset();showPane('inboxPanel');
             directorySequence++;directoryIndex=0;directoryCursors=[null];directoryLoaded=false;$('directoryRows').replaceChildren();$('playerTotal').textContent='—';$('inboxPanel').hidden=false;$('directoryPanel').hidden=true;$('showInbox').setAttribute('aria-pressed','true');$('showDirectory').setAttribute('aria-pressed','false');for(const id of ['gameFacts','gameStats','inventoryFacts'])$(id).replaceChildren();$('playerGameData').hidden=true;
             $('cases').replaceChildren(); $('facts').replaceChildren(); $('history').replaceChildren(); $('events').replaceChildren(); $('process').reset(); $('detail').close(); selected = null;
             $('confirmDiscipline').close(); pendingDecision = null;
